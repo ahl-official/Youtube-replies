@@ -121,9 +121,19 @@ async function newUploads(deps) {
   const failed = new Set(state.failed);
   const channelId = deps.channelId;
   const [videos, shorts] = await Promise.all([listTab(channelId, 'video'), listTab(channelId, 'short')]);
+  const ready = [];
+  for (const [id, job] of Object.entries(state.jobs)) {
+    if (!job || !job.text) continue;
+    if (known.has(id)) continue;
+    const owner = channels.byId(channelId);
+    if (job.channel && owner && job.channel !== owner.key) continue;
+    ready.push({ id, title: job.title || id, type: job.type || 'video', text: job.text });
+  }
+  const readyIds = new Set(ready.map((item) => item.id));
   return {
-    videos: leadingNew(videos, known, failed, added),
-    shorts: leadingNew(shorts, known, failed, added),
+    videos: leadingNew(videos, known, failed, added).filter((item) => !readyIds.has(item.id)),
+    shorts: leadingNew(shorts, known, failed, added).filter((item) => !readyIds.has(item.id)),
+    transcripts: ready,
     rateLimitedUntil: state.rateLimitedUntil && Date.parse(state.rateLimitedUntil) > Date.now() ? state.rateLimitedUntil : '',
   };
 }
@@ -189,7 +199,7 @@ async function playerAudioUrl(id) {
   });
   const data = await response.json();
   const playable = data.playabilityStatus || {};
-  if (playable.status === 'LOGIN_REQUIRED') throw bad(502, 'YouTube blocks this download on the website. On your computer, run Start desk.bat and open http://127.0.0.1:4173, then click Add there.');
+  if (playable.status === 'LOGIN_REQUIRED') throw bad(502, 'YouTube blocks this download on the website. On your computer, run Start desk.bat and open http://127.0.0.1:4173, then press Transcribe there.');
   const formats = [...(data.streamingData?.formats || []), ...(data.streamingData?.adaptiveFormats || [])];
   const audio = formats
     .filter((format) => format.url && /^audio\/mp4/i.test(format.mimeType || ''))
@@ -260,6 +270,7 @@ async function beginUpload(deps, body) {
   if (!/^[A-Za-z0-9_-]{11}$/.test(id) || !type) throw bad(400, 'Choose a video from the channel list');
   const state = await readState(deps);
   const job = state.jobs[id];
+  if (job?.text) return { phase: 'ready', id, title: job.title, type: job.type, text: job.text };
   if (job?.transcriptId) return { phase: 'transcribing', id, transcriptId: job.transcriptId };
   const fresh = await newUploads(deps);
   const row = [...fresh.videos, ...fresh.shorts].find((item) => item.id === id && item.type === type);
@@ -285,7 +296,8 @@ async function beginUpload(deps, body) {
     });
     if (!transcript.id) throw bad(502, 'AssemblyAI did not start a transcript');
     const next = await readState(deps);
-    next.jobs[id] = { transcriptId: transcript.id, title: row.title, type, startedAt: new Date().toISOString() };
+    const owner = channels.byId(deps.channelId);
+    next.jobs[id] = { transcriptId: transcript.id, title: row.title, type, channel: owner ? owner.key : 'ahl', startedAt: new Date().toISOString() };
     next.rateLimitedUntil = '';
     await writeState(deps, next);
     return { phase: 'transcribing', id };
@@ -311,6 +323,7 @@ async function uploadStatus(deps, id) {
     if (state.failed.includes(id)) return { phase: 'skipped', id, detail: 'No spoken audio, so it was not added.' };
     throw bad(404, 'That upload is not being added');
   }
+  if (job.text) return { phase: 'ready', id, title: job.title, type: job.type, text: job.text };
   const transcript = await aai(deps.env(), `/transcript/${job.transcriptId}`);
   if (transcript.status === 'queued' || transcript.status === 'processing') {
     return { phase: 'transcribing', id, detail: transcript.status };
@@ -325,28 +338,30 @@ async function uploadStatus(deps, id) {
     throw bad(502, transcript.error || 'AssemblyAI could not transcribe that audio');
   }
   if (transcript.status !== 'completed') return { phase: 'transcribing', id };
-  const chunks = chunkWords(transcript.words, id, job.type);
+  const text = String(transcript.text || '').trim();
   const next = await readState(deps);
-  delete next.jobs[id];
-  if (!chunks.length) {
+  const current = next.jobs[id];
+  if (!current) return { phase: 'transcribing', id };
+  if (!text) {
+    delete next.jobs[id];
     if (!next.failed.includes(id)) next.failed.push(id);
     await writeState(deps, next);
     return { phase: 'skipped', id, detail: 'The transcript was empty, so it was not added.' };
   }
-  const owner = channels.byId(deps.channelId);
-  await deps.ingest({
-    title: job.title,
-    videoId: id,
-    type: job.type,
-    transcript: 'universal-2',
-    language: transcript.language_code || '',
-    channel: owner ? owner.key : 'ahl',
-    chunks,
-  });
-  next.added = (next.added || []).filter((item) => item.id !== id);
-  next.added.push({ id, at: new Date().toISOString() });
+  current.text = text;
+  current.language = transcript.language_code || '';
+  next.jobs[id] = current;
   await writeState(deps, next);
-  return { phase: 'done', id, title: job.title, type: job.type };
+  return { phase: 'ready', id, title: current.title, type: current.type, text };
 }
 
-module.exports = { newUploads, beginUpload, uploadStatus, STATE_BUCKET };
+async function dismissTranscript(deps, id) {
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return;
+  const state = await readState(deps);
+  if (state.jobs[id]) delete state.jobs[id];
+  state.added = (state.added || []).filter((item) => item.id !== id);
+  state.added.push({ id, at: new Date().toISOString() });
+  await writeState(deps, state);
+}
+
+module.exports = { newUploads, beginUpload, uploadStatus, dismissTranscript, STATE_BUCKET };
