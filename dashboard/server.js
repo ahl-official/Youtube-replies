@@ -756,19 +756,7 @@ async function handleApi(req, res, url) {
     const text = String(body.text || '').trim();
     if (!title || !text) return send(res, 400, { error: 'Title and text are both required' });
     const selected = deskChannel(body.channel);
-    const videoId = /^[A-Za-z0-9_-]{11}$/.test(String(body.videoId || '')) ? String(body.videoId) : '';
-    const type = body.type === 'short' ? 'short' : 'video';
-    await ingest({
-      title,
-      text,
-      source: String(body.source || 'dashboard').trim() || 'dashboard',
-      channel: selected.key,
-      videoId,
-      type: videoId ? type : 'document',
-      url: videoId ? `https://www.youtube.com/watch?v=${videoId}` : '',
-      transcript: videoId ? 'universal-2' : '',
-    });
-    if (videoId) await channel.dismissTranscript(channelDeps(selected.channelId), videoId);
+    await ingest({ title, text, source: String(body.source || 'dashboard').trim() || 'dashboard', channel: selected.key });
     invalidateDocs();
     return send(res, 200, { ok: true });
   }

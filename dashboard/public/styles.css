@@ -251,9 +251,6 @@ input::placeholder, textarea::placeholder { color: var(--quiet); }
 .upload-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
 .upload-banner p { margin: 0; max-width: 40rem; color: #fff; }
 .upload-banner .actions { margin-top: 0; }
-.transcript-box { flex: 1 1 100%; display: grid; gap: 0.5rem; }
-.transcript-box h3 { margin: 0; font-size: 1rem; }
-.transcript-box textarea { min-height: 12rem; width: 100%; }
 .banner.error { background: rgba(255, 56, 30, 0.12); color: #ffc7be; border-color: rgba(255, 56, 30, 0.4); }
 .setup { max-width: 36rem; margin: 8vh auto; padding: 1rem; }
 

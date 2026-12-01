@@ -117,12 +117,12 @@ for (let i = 0; i < w.length; i += 350) {
   out.push({ json: {
     text: w.slice(i, i + 350).join(' '),
     source: 'external',
-    type: body.videoId ? (body.type || 'video') : 'document',
-    videoId: body.videoId || '',
+    type: 'document',
+    videoId: '',
     title,
     start: 0,
-    url: body.url || (/^https?:/.test(source) ? source : ''),
-    transcript: body.videoId ? (body.transcript || 'universal-2') : '',
+    url: /^https?:/.test(source) ? source : '',
+    transcript: '',
     language: '',
     channel: body.channel || 'ahl',
   }});

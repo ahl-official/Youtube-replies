@@ -1,6 +1,6 @@
 # YouTube reply desk — handoff
 
-Last updated 2026-12-01. No secrets in this file. Keys live in `.env.txt` (never commit or paste it). Alchemane replies use `+91 9967123333`. American Hairline replies use `+91 92226 66111`.
+Last updated 2026-12-01. No secrets in this file. Keys live in `.env.txt` (never commit or paste it). Alchemane replies use `+91 9967123333`. American Hairline replies use `+91 92226 66111`. The Alchemane footer is live in n8n and in local `build_workflow.js`, and that file is **not committed**.
 
 After every project change, update this file in the same turn. The rule is `.cursor/rules/update-project-notes.mdc`.
 
@@ -25,7 +25,7 @@ The header switch stores `desk-channel` in localStorage. American Hairline is bl
 - Reply workflow `ZRwUFsLyDCsLNq2j` stays **active** (webhooks). Ingest workflow `Fm3jcGDMuKnYDo6G` stays active.
 - Manual Post publishes only that card’s saved reply, as the matching channel.
 - Discard asks “Are you sure?”, then hides the viewer comment with `comments.setModerationStatus?moderationStatus=rejected`. Do not use `comments.delete` for viewer comments. Empty 204 is success.
-- Every public reply ends with the phone line. American Hairline uses `+91 92226 66111`. Alchemane uses `+91 9967123333`, with this exact line: `If you have any questions or would like to know more, please feel free to connect with us at +91 9967123333 We’ll be happy to help!` The model must not write the phone itself.
+- Every public reply ends with: `If you have any questions or would like to know more, please feel free to connect with us at +91 92226 66111. We’ll be happy to help!` The model must not write the phone itself.
 - Reply in the commenter’s language. Never quote prices, promise results, or give medical advice. Pricing questions get a short consultation reply and the footer.
 - Do not add made-up transcripts. AssemblyAI “no spoken audio” is a failed video. No Whisper. `minConfidence` 0.75. Ingest model `universal-2`.
 - Do not run `build_*.js --push`. Edit `build_workflow.js`, then `node build_workflow.js` and `node push_reply.js`. PUT replaces nodes; `push_reply.js` copies live credentials by node name.
@@ -66,9 +66,9 @@ Supabase table `documents`. `metadata.channel` is `ahl` or `alchemane`.
 
 - American Hairline: 223 videos, 521 chunks, tagged `ahl` (older rows were backfilled).
 - Alchemane: 273 transcribed videos, 409 chunks, tagged `alchemane`. 83 videos failed with no spoken audio and are not retried. State file `ingested-alchemane.json`.
-- Ingest command for a batch: `node ingest_local.js --channel=alchemane --limit=500` (or `ahl`). Default limit 10. Pause 8 seconds. Do not hammer YouTube.
-- One video from the desk: `Start desk.bat` → http://127.0.0.1:4173 → Knowledge → **Transcribe**. AssemblyAI writes the text onto the job in `desk-state/ingest.json` and the desk shows it. **Copy** copies it. **Paste into knowledge base** fills Add a document (title, watch URL, transcript, and the video id). **Add to knowledge base** is the only step that embeds it. The public site cannot download YouTube audio. A transcript already stored in `ingest.json` still shows on the website, and it can be pasted there.
-- Pasting a transcript sends `videoId`, `type`, and the watch URL with the text, so the video leaves the new-upload list after it is saved. The plain-text path in `build_ingest.js` (`Chunk External Text`) keeps `videoId` when the body includes one. That node was patched live on 2026-12-01. The transcript display is in this repo. The Alchemane footer expression is live in n8n and local `build_workflow.js`, and is **not committed**.
+- Ingest command: `node ingest_local.js --channel=alchemane --limit=500` (or `ahl`). Default limit 10. Pause 8 seconds. Do not hammer YouTube.
+- One video from the desk: `Start desk.bat` → http://127.0.0.1:4173 → Knowledge → **Add**. That downloads the audio, transcribes it with AssemblyAI, and saves it into the knowledge base. The public site cannot download YouTube audio.
+- On 2026-12-01 a show-the-transcript-then-paste flow was committed as `e52d69f` and then reverted. Do not bring that screen back unless asked. Plain-text ingest again stores `videoId` as empty.
 
 `comment_log` has no `channel` column. The desk maps `comment_id` → `ahl|alchemane` in Supabase Storage `desk-state/comment-channels.json`, and `videoId` → YouTube channel id in `desk-state/video-channels.json`. A comment with no resolvable channel is hidden, not dumped onto American Hairline. New reviews write the map from the selected channel.
 
@@ -80,9 +80,9 @@ New account (the live one): Vercel user `ahairlines61-7567`, team **AHL** (`ahl8
 
 Old account `ai-americanhairs-projects` / https://youtube-replies.vercel.app was paused for CPU / Fluid usage. Do not deploy there.
 
-Local **Transcribe** buttons only show on `localhost` or `127.0.0.1`. `Start desk.bat` → http://127.0.0.1:4173. Transcription does not write the knowledge base by itself.
+Local add-video buttons only show on `localhost` or `127.0.0.1`. `Start desk.bat` → http://127.0.0.1:4173.
 
-PWA: `manifest.webmanifest`, `sw.js` cache `ahl-desk-v13`, `app.js?v=12`, `styles.css?v=10`. Privacy and terms: `/privacy` and `/terms`.
+PWA: `manifest.webmanifest`, `sw.js` cache `ahl-desk-v12`, `app.js?v=11`, `styles.css?v=9`. Privacy and terms: `/privacy` and `/terms`.
 
 ## Google OAuth
 

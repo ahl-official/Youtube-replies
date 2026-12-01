@@ -408,7 +408,7 @@ function commentCard(row) {
 function uploadPhrase(count, singular, plural) {
   const noun = count === 1 ? singular : plural;
   const verb = count === 1 ? 'was' : 'were';
-  return `${count} new ${noun} ${verb} on the channel.`;
+  return `${count} new ${noun} ${verb} added on the channel.`;
 }
 
 function canAddUploadsHere() {
@@ -417,9 +417,8 @@ function canAddUploadsHere() {
 
 function uploadBanner(uploads) {
   if (uploads.error) return h('div', { class: 'banner error', role: 'alert' }, [uploads.error]);
-  const transcripts = uploads.transcripts || [];
   const limited = uploads.rateLimitedUntil && Date.parse(uploads.rateLimitedUntil) > Date.now();
-  if (limited && canAddUploadsHere() && !transcripts.length) {
+  if (limited && canAddUploadsHere()) {
     return h('div', { class: 'banner', role: 'status' }, [
       `YouTube is limiting downloads until ${new Date(uploads.rateLimitedUntil).toLocaleString()}. New uploads will stay listed until then.`,
     ]);
@@ -427,11 +426,9 @@ function uploadBanner(uploads) {
   const lines = [];
   if (uploads.videos.length) lines.push(uploadPhrase(uploads.videos.length, 'video', 'videos'));
   if (uploads.shorts.length) lines.push(uploadPhrase(uploads.shorts.length, 'short', 'shorts'));
-  if (!lines.length && !transcripts.length) return null;
-  const parts = [];
-  if (transcripts.length) parts.push(h('div', { class: 'transcripts' }, transcripts.map((item) => transcriptPanel(item))));
-  if (lines.length) parts.push(h('p', {}, [lines.join(' ') + (canAddUploadsHere() ? ' Press Transcribe to turn the audio into text. It is saved only when you add it below.' : ' Transcripts already made are shown here. New ones are started from the desk on this computer.')]));
-  if (!canAddUploadsHere() || !lines.length) return h('div', { class: 'banner upload-banner', role: 'status' }, parts);
+  if (!lines.length) return null;
+  const parts = [h('p', {}, [lines.join(' ')])];
+  if (!canAddUploadsHere()) return h('div', { class: 'banner upload-banner', role: 'status' }, parts);
   const actions = h('div', { class: 'actions' });
   if (uploads.videos.length) {
     actions.append(h('button', {
@@ -439,7 +436,7 @@ function uploadBanner(uploads) {
       class: 'btn',
       id: 'add-videos',
       onclick: () => addUploads('video', uploads.videos),
-    }, [`Transcribe ${uploads.videos.length} ${uploads.videos.length === 1 ? 'video' : 'videos'}`]));
+    }, [`Add ${uploads.videos.length} ${uploads.videos.length === 1 ? 'video' : 'videos'}`]));
   }
   if (uploads.shorts.length) {
     actions.append(h('button', {
@@ -447,59 +444,10 @@ function uploadBanner(uploads) {
       class: 'btn',
       id: 'add-shorts',
       onclick: () => addUploads('short', uploads.shorts),
-    }, [`Transcribe ${uploads.shorts.length} ${uploads.shorts.length === 1 ? 'short' : 'shorts'}`]));
+    }, [`Add ${uploads.shorts.length} ${uploads.shorts.length === 1 ? 'short' : 'shorts'}`]));
   }
   parts.push(actions);
   return h('div', { class: 'banner upload-banner', role: 'status' }, parts);
-}
-
-function transcriptPanel(item) {
-  const text = `https://www.youtube.com/watch?v=${item.id}\n\n${item.text}`;
-  return h('div', { class: 'transcript-box' }, [
-    h('h3', {}, [item.title]),
-    h('textarea', { readonly: true, 'aria-label': `Transcript of ${item.title}` }, [text]),
-    h('div', { class: 'actions' }, [
-      h('button', { type: 'button', class: 'btn', onclick: () => copyTranscript(text) }, ['Copy']),
-      h('button', { type: 'button', class: 'btn', onclick: () => pasteTranscript(item, text) }, ['Paste into knowledge base']),
-    ]),
-  ]);
-}
-
-function copyTranscript(text) {
-  navigator.clipboard.writeText(text).then(() => {
-    setStatus('Transcript copied.');
-  }).catch(() => {
-    setStatus('Select the transcript and copy it with Ctrl+C.', 'error');
-  });
-}
-
-function pasteTranscript(item, text) {
-  state.pendingDoc = {
-    title: item.title || '',
-    text,
-    videoId: item.id || '',
-    type: item.type === 'short' ? 'short' : 'video',
-  };
-  const title = document.querySelector('#doc-title');
-  if (title) applyPendingDoc();
-  else render();
-  setStatus('Pasted into Add a document. Press Add to knowledge base to save it.');
-  document.querySelector('#doc-title')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-}
-
-function applyPendingDoc() {
-  const pending = state.pendingDoc;
-  if (!pending) return;
-  const title = document.querySelector('#doc-title');
-  const body = document.querySelector('#doc-text');
-  const video = document.querySelector('#doc-video');
-  const kind = document.querySelector('#doc-type');
-  if (!title || !body) return;
-  title.value = pending.title;
-  body.value = pending.text;
-  if (video) video.value = pending.videoId;
-  if (kind) kind.value = pending.type;
-  state.pendingDoc = null;
 }
 
 async function addUploads(type, items) {
@@ -511,23 +459,23 @@ async function addUploads(type, items) {
   try {
     for (let index = 0; index < items.length; index += 1) {
       const item = items[index];
-      setStatus(`Transcribing ${index + 1} of ${items.length} ${items.length === 1 ? noun : plural}. Downloading audio…`, 'loading');
+      setStatus(`Adding ${index + 1} of ${items.length} ${items.length === 1 ? noun : plural}. Downloading audio…`, 'loading');
       await api('/api/knowledge/uploads', { method: 'POST', body: { id: item.id, type: item.type, channel: state.channel } });
       const deadline = Date.now() + 20 * 60 * 1000;
       let result = { phase: 'transcribing' };
       while (result.phase === 'transcribing' && Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 5000));
-        setStatus(`Transcribing ${index + 1} of ${items.length} ${items.length === 1 ? noun : plural}. Waiting for AssemblyAI…`, 'loading');
+        setStatus(`Adding ${index + 1} of ${items.length} ${items.length === 1 ? noun : plural}. Transcribing…`, 'loading');
         result = await api(withChannel(`/api/knowledge/uploads?id=${encodeURIComponent(item.id)}`));
       }
-      if (result.phase === 'ready' || result.phase === 'done') added += 1;
+      if (result.phase === 'done') added += 1;
       else if (result.phase === 'skipped') skipped += 1;
-      else throw new Error('Transcription is still running. Open Knowledge again in a minute and press Transcribe to continue.');
+      else throw new Error('Transcription is still running. Open Knowledge again in a minute and press the button to continue.');
     }
     const parts = [];
-    if (added) parts.push(added === 1 ? 'Transcript ready. Copy it, or paste it into Add a document.' : `${added} transcripts are ready. Copy one, or paste it into Add a document.`);
+    if (added) parts.push(`Added ${added} ${added === 1 ? noun : plural} to the knowledge base.`);
     if (skipped) parts.push(`${skipped} had no spoken audio, so ${skipped === 1 ? 'it was' : 'they were'} skipped.`);
-    setStatus(parts.join(' ') || 'Nothing new was transcribed.');
+    setStatus(parts.join(' ') || 'Nothing new was added.');
     await render();
   } catch (err) {
     setStatus(err.message, 'error');
@@ -555,7 +503,7 @@ async function renderKnowledge() {
   setStatus('');
   const [data, uploads] = await Promise.all([
     api(withChannel(`/api/knowledge?q=${encodeURIComponent(state.query)}`)),
-    api(withChannel('/api/knowledge/uploads')).catch((err) => ({ error: err.message, videos: [], shorts: [], transcripts: [] })),
+    api(withChannel('/api/knowledge/uploads')).catch((err) => ({ error: err.message, videos: [], shorts: [] })),
   ]);
   const list = h('div');
   const banner = uploadBanner(uploads);
@@ -591,24 +539,21 @@ async function renderKnowledge() {
     h('h2', {}, ['Add a document']),
     h('label', { for: 'doc-title' }, ['Title']),
     h('input', { id: 'doc-title', name: 'title', required: true, placeholder: 'Pricing policy' }),
-    h('input', { id: 'doc-video', name: 'videoId', type: 'hidden' }),
-    h('input', { id: 'doc-type', name: 'type', type: 'hidden' }),
     h('label', { for: 'doc-text' }, ['Text']),
     h('textarea', { id: 'doc-text', name: 'text', required: true, placeholder: 'Facts the bot is allowed to use' }),
     h('button', { class: 'btn', type: 'submit' }, ['Add to knowledge base']),
     h('p', { class: 'meta', id: 'add-note' }, [
       canAddUploadsHere()
-        ? 'Transcribe a new upload above, then paste the text here. Add to knowledge base is what saves it.'
-        : 'Paste a transcript here, then add it. New videos are transcribed from the desk on this computer.',
+        ? 'New channel uploads are listed above. A document added here is embedded by the ingest webhook.'
+        : 'A document added here is embedded by the ingest webhook. New videos are added from the desk on your computer.',
     ]),
   ]);
   body.append(list, form);
   layout(
     'Knowledge base',
-    'Transcripts and notes for this channel. A video joins the knowledge base when you paste it and press Add to knowledge base.',
+    'Videos transcribed into Supabase, plus any notes you add here. Open an entry to correct it. Latest means most recently inserted.',
     body,
   );
-  applyPendingDoc();
 }
 
 function editor(group) {
@@ -648,16 +593,7 @@ async function addDocument(event) {
   note.textContent = 'Sending to the ingest webhook…';
   setStatus('Sending to the ingest webhook…', 'loading');
   try {
-    await api('/api/knowledge', {
-      method: 'POST',
-      body: {
-        title: data.get('title'),
-        text: data.get('text'),
-        channel: state.channel,
-        videoId: data.get('videoId') || '',
-        type: data.get('type') || '',
-      },
-    });
+    await api('/api/knowledge', { method: 'POST', body: { title: data.get('title'), text: data.get('text'), channel: state.channel } });
     event.target.reset();
     note.textContent = 'Added. It will show in the list in a few seconds, once n8n finishes the embedding.';
     setStatus('Document added.');
