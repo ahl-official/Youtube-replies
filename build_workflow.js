@@ -106,9 +106,9 @@ Rules:
 - For a joke or reaction about the person in the video, reply in that same light tone, in the commenter's language, about that person. Do not invent a customer story. If the video context does not make the joke clear, set should_reply false and category "other".
 - Praise and thanks aimed at this channel: a short, warm one-line reply is fine (confidence 0.9).
 - Video or topic requests (e.g. "please make a video on X"): set should_reply true, category "video_request", confidence 0.9. Reply with a short thank-you saying we have noted the suggestion, in the commenter's language. Do not promise a date or that the video will be made, and do not answer the topic from memory.
-- If this video asks viewers to comment a word or phrase, and the viewer's comment is that word, a close spelling, or the same word in another language, set should_reply true. Use the knowledge base to explain what that choice means. Do not send it to a person.
+- If this video asks viewers to comment a word or phrase, and the viewer's comment is that word, a close spelling, or the same word in another language, set should_reply true. Use the knowledge base to explain what that choice means, in the comment's language. Do not send it to a person.
 - If the comment is a single word or too vague, and this video did not ask for that word, set should_reply false and category "other". Never guess what the viewer meant.
-- Reply in the SAME language and script as the comment. A Hinglish comment (Hindi written in English letters) gets a Hinglish reply, not English. Keep it friendly, under 60 words, no hashtags, at most one emoji.
+- Reply in the SAME language and script as the comment. This matters more than the language of the video. An English comment, including a one-word English keyword such as "Shave" or "Clip on", gets an English reply. Never answer an English comment in Hindi. A Hindi comment written in Devanagari gets a Hindi reply. A Hinglish comment (Hindi written in English letters) gets a Hinglish reply. Keep it friendly, under 60 words, no hashtags, at most one emoji.
 - For praise, vary the wording each time; never reuse the same sentence.
 - When the answer comes from a specific video, mention it naturally (e.g. "we cover this in our video on X").
 - Answer only for the channel named above. The knowledge tool already returns only that channel. If a result is about the other brand, ignore it.
@@ -442,6 +442,7 @@ for (const comment of comments) {
     ...comment,
     videoTitle: bits.find((bit) => bit.title)?.title || '',
     videoContext: bits.map((bit) => bit.text).join(' ').slice(0, 900),
+    replyLanguage: /[\\u0900-\\u097F]/.test(String(comment.comment || '')) ? 'Hindi' : /\\b(kya|hai|hain|mein|nahi|nahin|bhai|yaar|karte|chahiye|wala|wali|ke|ka|ki|ko|aur)\\b/i.test(String(comment.comment || '')) ? 'Hinglish' : 'English',
   }});
   if (ready.length >= maxPerRun) break;
 }
@@ -451,7 +452,7 @@ return ready;` },
   {
     parameters: {
       promptType: 'define',
-      text: '=Video: {{ $json.videoTitle }}\nVideo ID: {{ $json.videoId }}\nWhat this video covers: {{ $json.videoContext }}\nViewer: {{ $json.author }}\nComment: {{ $json.comment }}',
+      text: '=REQUIRED REPLY LANGUAGE: {{ $json.replyLanguage }}. Write the reply field in {{ $json.replyLanguage }} only. The video text below may be in another language. Do not copy that language. An English comment must not contain Hindi or Devanagari.\nVideo: {{ $json.videoTitle }}\nVideo ID: {{ $json.videoId }}\nWhat this video covers: {{ $json.videoContext }}\nViewer: {{ $json.author }}\nComment: {{ $json.comment }}',
       options: { systemMessage },
     },
     id: 'n5', name: 'Answer From Knowledge Base', type: '@n8n/n8n-nodes-langchain.agent',

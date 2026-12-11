@@ -27,7 +27,7 @@ The header switch stores `desk-channel` in localStorage. American Hairline is bl
 - Manual Post publishes only that card’s saved reply, as the matching channel.
 - Discard asks “Are you sure?”, then hides the viewer comment with `comments.setModerationStatus?moderationStatus=rejected`. Do not use `comments.delete` for viewer comments. Empty 204 is success.
 - Every public reply ends with: `If you have any questions or would like to know more, please feel free to connect with us at +91 92226 66111. We’ll be happy to help!` The model must not write the phone itself.
-- Reply in the commenter’s language. Never quote prices, promise results, or give medical advice. Pricing questions get a short consultation reply and the footer.
+- Reply in the commenter’s language, even when the video transcript is in another language. An English comment, including a one-word keyword such as “Shave” or “Clip on”, gets an English reply. Hindi written in Devanagari gets Hindi. Hinglish gets Hinglish. Never quote prices, promise results, or give medical advice. Pricing questions get a short consultation reply and the footer.
 - Do not add made-up transcripts. AssemblyAI “no spoken audio” is a failed video. No Whisper. `minConfidence` 0.75. Ingest model `universal-2`.
 - Do not run `build_*.js --push`. Edit `build_workflow.js`, then `node build_workflow.js` and `node push_reply.js`. PUT replaces nodes; `push_reply.js` copies live credentials by node name.
 - Do not commit `.env.txt`, client secrets, or the scratch files `list_ingest.js` and `probe-workflow-id.txt`.
@@ -115,9 +115,9 @@ Do not post old bad drafts (ids 1 and 8) unless a person clicks Post. Comment 9 
 
 `google/gemini-2.5-flash` is gone from OpenRouter, so the chat model had not generated tokens since 2026-12-01 11:00 IST. The live model is now `google/gemini-3.1-flash-lite` on the same **Youtube-replies** OpenRouter credential. OpenRouter price on 2026-12-11: $0.25 per million input tokens and $1.50 per million output tokens. It supports the knowledge-base tool. `google/gemini-2.5-flash-lite` was tried first and returned an empty response, so it was not kept.
 
-A comment is marked seen only after the model answers. Comments on a video that is not in the knowledge base yet are left for a later review and are not marked seen. On 2026-12-11 the reel `cT70_wPTBRA` (“Do You Need to Shave for a Hair System?”) was reviewed before its transcript was saved, so those “Shave” and “Clip on” comments sat in Needs a person. They were reviewed again after the transcript was added and are now drafts. The 48-hour window is restored.
+A comment is marked seen only after the model answers. Comments on a video that is not in the knowledge base yet are left for a later review and are not marked seen. On 2026-12-11 the reel `cT70_wPTBRA` (“Do You Need to Shave for a Hair System?”) was reviewed before its transcript was saved, so those “Shave” and “Clip on” comments sat in Needs a person. They were reviewed again after the transcript was added. The first drafts answered those English keywords in Hindi because the transcript is Hindi. The workflow now sets the reply language from the comment itself, and the unposted English drafts were rewritten in English on 2026-12-11. Already posted replies were left as they are. Nothing was posted. The 48-hour window is restored.
 
-This model change is live in n8n and in `build_workflow.js` / `workflow.json`. The Alchemane footer number is in that same Config expression. The knowledge-base gate (skip a comment until its video transcript is saved) is live in n8n and in the workflow files.
+This model change and the English-reply rule are live in n8n and in `build_workflow.js` / `workflow.json`. The Alchemane footer number is in that same Config expression. The knowledge-base gate (skip a comment until its video transcript is saved) is live in n8n and in the workflow files.
 
 ## How to resume
 
