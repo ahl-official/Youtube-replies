@@ -57,16 +57,13 @@ for (const item of $input.all()) {
   }
   if (olderThanWindow) break;
 }
-// cap tokens per run; only the comments we actually take are marked as seen
-const batch = out.slice(0, $('Config').first().json.maxPerRun);
-for (const b of batch) store.seen.push(b.json.commentId);
-store.seen = store.seen.slice(-2000);
-return batch;`;
+// Cap tokens per run. Seen is recorded only after the model answers, in Parse Answer.
+return out.slice(0, $('Config').first().json.maxPerRun);`;
 
 const parseCode = `// Parse the agent's JSON answer and decide what to do: reply | human | ignore
 const cfg = $('Config').first().json;
 const sources = $('Filter New Comments').all();
-return $input.all().map((item, i) => {
+const out = $input.all().map((item, i) => {
   const raw = String(item.json.output || '');
   let data;
   try {
@@ -83,7 +80,15 @@ return $input.all().map((item, i) => {
   // every posted reply ends with the fixed closing line
   const finalReply = action === 'reply' ? reply + '\\n\\n' + cfg.footer : '';
   return { json: { ...sources[i].json, ...data, action, reply: finalReply } };
-});`;
+});
+const store = $getWorkflowStaticData('global');
+store.seen = store.seen || [];
+for (const item of out) {
+  const id = item.json.commentId;
+  if (id && !store.seen.includes(id)) store.seen.push(id);
+}
+store.seen = store.seen.slice(-2000);
+return out;`;
 
 const systemPrompt = `You answer viewer comments using ONLY the information returned by the knowledge_base tool (transcripts of our videos and approved documents). Always call the tool before answering a question.
 
@@ -357,7 +362,7 @@ return [{ json: { ok: true } }];`,
         { id: 'a2', name: 'minConfidence', value: 0.75, type: 'number' },
         { id: 'a3', name: 'maxPerRun', value: 10, type: 'number' },
         { id: 'a5', name: 'maxAgeHours', value: 48, type: 'number' },
-        { id: 'a4', name: 'footer', value: 'If you have any questions or would like to know more, please feel free to connect with us at +91 92226 66111. We’ll be happy to help!', type: 'string' },
+        { id: 'a4', name: 'footer', value: "={{ $json.channelKey === 'alchemane' ? 'If you have any questions or would like to know more, please feel free to connect with us at +91 9967123333 We’ll be happy to help!' : 'If you have any questions or would like to know more, please feel free to connect with us at +91 92226 66111. We’ll be happy to help!' }}", type: 'string' },
       ]},
       options: {},
     },
@@ -447,7 +452,7 @@ return comments.map((comment) => {
     typeVersion: 1.7, position: [1320, 300],
   },
   {
-    parameters: { model: 'google/gemini-2.5-flash', options: { temperature: 0.2 } },
+    parameters: { model: 'google/gemini-3.1-flash-lite', options: { temperature: 0.2 } },
     id: 'n6', name: 'Chat Model (OpenRouter)', type: '@n8n/n8n-nodes-langchain.lmChatOpenRouter',
     typeVersion: 1, position: [800, 540],
   },

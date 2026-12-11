@@ -571,6 +571,18 @@ async function startReplyRun(channel) {
   throw lastError || new Error('The review webhook did not start');
 }
 
+function executionProblem(execution) {
+  const error = (((execution.data || {}).resultData || {}).error) || {};
+  const node = error.node && error.node.name ? String(error.node.name) : '';
+  const message = String(error.message || '').replace(/\s+/g, ' ').trim();
+  let description = String(error.description || '').replace(/\s+/g, ' ').trim();
+  if (description && message && description.toLowerCase().includes(message.toLowerCase())) description = '';
+  return {
+    node: node.slice(0, 80),
+    message: message.slice(0, 240),
+    description: description.slice(0, 300),
+  };
+}
 function reviewedItems(execution) {
   const runs = (((execution.data || {}).resultData || {}).runData || {})['Filter New Comments'] || [];
   const last = runs[runs.length - 1];
@@ -591,7 +603,14 @@ async function replyRunStatus(startedAt, channel) {
   const items = reviewedItems(full);
   await rememberVideos(items.map((item) => item.videoId), channel && channel.channelId);
   await rememberComments(items.map((item) => item.commentId), channel && channel.key);
-  return { done: true, status: row.status, reviewed: items.length, summary: await commentSummary(channel) };
+  const problem = row.status === 'success' ? null : executionProblem(full);
+  return {
+    done: true,
+    status: row.status,
+    reviewed: items.length,
+    summary: await commentSummary(channel),
+    error: problem,
+  };
 }
 
 async function commentSummary(channel) {

@@ -656,7 +656,7 @@
             {
               "id": "a4",
               "name": "footer",
-              "value": "If you have any questions or would like to know more, please feel free to connect with us at +91 92226 66111. We’ll be happy to help!",
+              "value": "={{ $json.channelKey === 'alchemane' ? 'If you have any questions or would like to know more, please feel free to connect with us at +91 9967123333 We’ll be happy to help!' : 'If you have any questions or would like to know more, please feel free to connect with us at +91 92226 66111. We’ll be happy to help!' }}",
               "type": "string"
             }
           ]
@@ -735,7 +735,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Keep only fresh, unanswered, top-level comments from other people.\n// A comment stays eligible for 48 hours, so a miss on the 5-minute poll can still be picked up.\nconst OWN_CHANNEL = $('Config').first().json.channelId;\nconst cutoff = Date.now() - Number($('Config').first().json.maxAgeHours || 48) * 60 * 60 * 1000;\nconst store = $getWorkflowStaticData('global');\nstore.seen = store.seen || [];\nconst out = [];\nfor (const item of $input.all()) {\n  let olderThanWindow = false;\n  for (const t of (item.json.items || [])) {\n    const top = t.snippet.topLevelComment;\n    const s = top.snippet;\n    const published = Date.parse(s.publishedAt || '');\n    if (!published || published < cutoff) { olderThanWindow = true; break; }\n    const text = (s.textOriginal || '').trim();\n    if (!text) continue;\n    if (t.snippet.totalReplyCount > 0) continue;\n    if (s.authorChannelId && s.authorChannelId.value === OWN_CHANNEL) continue;\n    if (/https?:\\/\\//i.test(text)) continue;          // links = likely spam\n    if (store.seen.includes(top.id)) continue;\n    out.push({ json: {\n      commentId: top.id,\n      videoId: s.videoId,\n      author: s.authorDisplayName,\n      comment: text,\n      publishedAt: s.publishedAt,\n    }});\n  }\n  if (olderThanWindow) break;\n}\n// cap tokens per run; only the comments we actually take are marked as seen\nconst batch = out.slice(0, $('Config').first().json.maxPerRun);\nfor (const b of batch) store.seen.push(b.json.commentId);\nstore.seen = store.seen.slice(-2000);\nreturn batch;"
+        "jsCode": "// Keep only fresh, unanswered, top-level comments from other people.\n// A comment stays eligible for 48 hours, so a miss on the 5-minute poll can still be picked up.\nconst OWN_CHANNEL = $('Config').first().json.channelId;\nconst cutoff = Date.now() - Number($('Config').first().json.maxAgeHours || 48) * 60 * 60 * 1000;\nconst store = $getWorkflowStaticData('global');\nstore.seen = store.seen || [];\nconst out = [];\nfor (const item of $input.all()) {\n  let olderThanWindow = false;\n  for (const t of (item.json.items || [])) {\n    const top = t.snippet.topLevelComment;\n    const s = top.snippet;\n    const published = Date.parse(s.publishedAt || '');\n    if (!published || published < cutoff) { olderThanWindow = true; break; }\n    const text = (s.textOriginal || '').trim();\n    if (!text) continue;\n    if (t.snippet.totalReplyCount > 0) continue;\n    if (s.authorChannelId && s.authorChannelId.value === OWN_CHANNEL) continue;\n    if (/https?:\\/\\//i.test(text)) continue;          // links = likely spam\n    if (store.seen.includes(top.id)) continue;\n    out.push({ json: {\n      commentId: top.id,\n      videoId: s.videoId,\n      author: s.authorDisplayName,\n      comment: text,\n      publishedAt: s.publishedAt,\n    }});\n  }\n  if (olderThanWindow) break;\n}\n// Cap tokens per run. Seen is recorded only after the model answers, in Parse Answer.\nreturn out.slice(0, $('Config').first().json.maxPerRun);"
       },
       "id": "n4",
       "name": "Filter New Comments",
@@ -812,7 +812,7 @@
     },
     {
       "parameters": {
-        "model": "google/gemini-2.5-flash",
+        "model": "google/gemini-3.1-flash-lite",
         "options": {
           "temperature": 0.2
         }
@@ -871,7 +871,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Parse the agent's JSON answer and decide what to do: reply | human | ignore\nconst cfg = $('Config').first().json;\nconst sources = $('Filter New Comments').all();\nreturn $input.all().map((item, i) => {\n  const raw = String(item.json.output || '');\n  let data;\n  try {\n    // the model sometimes writes reasoning before the JSON: take the outermost {...}\n    const a = raw.indexOf('{'), b = raw.lastIndexOf('}');\n    data = JSON.parse(raw.slice(a, b + 1));\n  } catch (e) {\n    data = { should_reply: false, reply: '', confidence: 0, category: 'unknown', reason: 'unparseable: ' + raw.slice(0, 200) };\n  }\n  const reply = String(data.reply || '').trim();\n  let action = 'human';                                   // default: a person looks at it\n  if (data.category === 'spam') action = 'ignore';\n  else if (data.should_reply === true && reply && Number(data.confidence) >= cfg.minConfidence) action = 'reply';\n  // every posted reply ends with the fixed closing line\n  const finalReply = action === 'reply' ? reply + '\\n\\n' + cfg.footer : '';\n  return { json: { ...sources[i].json, ...data, action, reply: finalReply } };\n});"
+        "jsCode": "// Parse the agent's JSON answer and decide what to do: reply | human | ignore\nconst cfg = $('Config').first().json;\nconst sources = $('Filter New Comments').all();\nconst out = $input.all().map((item, i) => {\n  const raw = String(item.json.output || '');\n  let data;\n  try {\n    // the model sometimes writes reasoning before the JSON: take the outermost {...}\n    const a = raw.indexOf('{'), b = raw.lastIndexOf('}');\n    data = JSON.parse(raw.slice(a, b + 1));\n  } catch (e) {\n    data = { should_reply: false, reply: '', confidence: 0, category: 'unknown', reason: 'unparseable: ' + raw.slice(0, 200) };\n  }\n  const reply = String(data.reply || '').trim();\n  let action = 'human';                                   // default: a person looks at it\n  if (data.category === 'spam') action = 'ignore';\n  else if (data.should_reply === true && reply && Number(data.confidence) >= cfg.minConfidence) action = 'reply';\n  // every posted reply ends with the fixed closing line\n  const finalReply = action === 'reply' ? reply + '\\n\\n' + cfg.footer : '';\n  return { json: { ...sources[i].json, ...data, action, reply: finalReply } };\n});\nconst store = $getWorkflowStaticData('global');\nstore.seen = store.seen || [];\nfor (const item of out) {\n  const id = item.json.commentId;\n  if (id && !store.seen.includes(id)) store.seen.push(id);\n}\nstore.seen = store.seen.slice(-2000);\nreturn out;"
       },
       "id": "n9",
       "name": "Parse Answer",

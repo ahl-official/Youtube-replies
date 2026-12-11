@@ -1,8 +1,8 @@
-const CACHE = 'ahl-desk-v12';
+const CACHE = 'ahl-desk-v14';
 const SHELL = [
   '/',
-  '/styles.css?v=9',
-  '/app.js?v=11',
+  '/styles.css?v=10',
+  '/app.js?v=13',
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',

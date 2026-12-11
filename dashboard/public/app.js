@@ -12,6 +12,8 @@ const state = {
   key: '',
   notice: '',
   noticeKind: '',
+  reviewNotice: '',
+  reviewNoticeKind: '',
   channel: savedChannel === 'alchemane' ? 'alchemane' : 'ahl',
 };
 let health = null;
@@ -194,6 +196,12 @@ async function renderReview() {
     const data = await api(withChannel(`/api/comments?status=${encodeURIComponent(state.status)}`));
     summary = data.summary || {};
     setStatus('');
+    if (state.reviewNotice) {
+      body.append(h('div', {
+        class: 'banner' + (state.reviewNoticeKind === 'error' ? ' error' : ''),
+        role: state.reviewNoticeKind === 'error' ? 'alert' : 'status',
+      }, [state.reviewNotice]));
+    }
     if (health.webhook) {
       body.append(h('div', { class: 'actions' }, [
         h('button', { type: 'button', class: 'btn', id: 'review-now', onclick: reviewNow }, ['Review comments']),
@@ -204,7 +212,11 @@ async function renderReview() {
     body.append(h('p', { class: 'filter-label', id: 'stage-label' }, ['Stage']));
     body.append(h('div', { class: 'filters', id: 'stage-filters', role: 'group', 'aria-labelledby': 'stage-label' }, STATUS.map(([value, label]) => stageChip(value, label))));
     const list = h('div', { class: 'list' });
-    if (!data.rows.length) list.append(h('div', { class: 'empty' }, ['Nothing in this filter.']));
+    if (!data.rows.length) {
+      list.append(h('div', { class: 'empty' }, [
+        state.reviewNoticeKind === 'error' ? 'No comments were saved in this stage.' : 'Nothing in this filter.',
+      ]));
+    }
     for (const row of data.rows) list.append(commentCard(row));
     body.append(list);
   }
@@ -216,10 +228,25 @@ async function renderReview() {
   );
 }
 
+function reviewFailureText(status) {
+  const error = status.error || {};
+  const where = error.node ? ` at ${error.node}` : '';
+  const sentence = (text) => {
+    const clean = String(text || '').trim();
+    if (!clean) return '';
+    return /[.!?]$/.test(clean) ? clean : `${clean}.`;
+  };
+  const detail = [sentence(error.message), sentence(error.description)].filter(Boolean).join(' ');
+  if (detail) return `The review failed${where}. ${detail} No comments from this run were saved. Press Review comments to try again.`;
+  return `The review failed${where}. No comments from this run were saved. Press Review comments to try again.`;
+}
+
 async function reviewNow(event) {
   const button = event.currentTarget;
   button.disabled = true;
   button.textContent = 'Reviewing…';
+  state.reviewNotice = '';
+  state.reviewNoticeKind = '';
   setStatus('Reviewing comments from the last 48 hours…', 'loading');
   try {
     let reviewed = 0;
@@ -234,19 +261,22 @@ async function reviewNow(event) {
         if (status.done) break;
       }
       if (!status || !status.done) throw new Error('The review is still running. Refresh Drafts in a minute.');
-      if (status.status !== 'success') throw new Error(`The review stopped with status ${status.status}`);
+      if (status.status !== 'success') throw new Error(reviewFailureText(status));
       reviewed += Number(status.reviewed) || 0;
       summaryNow = status.summary || summaryNow;
       if ((Number(status.reviewed) || 0) < 10) break;
     }
-    await render();
-    setStatus(reviewed
+    state.reviewNotice = reviewed
       ? `Reviewed ${reviewed} comments. Drafts ${summaryNow.drafted || 0}, needs a person ${summaryNow.needs_human || 0}, skipped ${summaryNow.skipped || 0}.`
-      : 'No new comments in the last 48 hours.');
+      : 'No new comments in the last 48 hours.';
+    state.reviewNoticeKind = '';
+    await render();
+    setStatus(state.reviewNotice);
   } catch (err) {
-    setStatus(err.message, 'loading');
-    button.disabled = false;
-    button.textContent = 'Review comments';
+    state.reviewNotice = err.message;
+    state.reviewNoticeKind = 'error';
+    await render().catch(() => {});
+    setStatus(err.message, 'error');
   }
 }
 

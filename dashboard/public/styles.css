@@ -252,6 +252,7 @@ input::placeholder, textarea::placeholder { color: var(--quiet); }
 .upload-banner p { margin: 0; max-width: 40rem; color: #fff; }
 .upload-banner .actions { margin-top: 0; }
 .banner.error { background: rgba(255, 56, 30, 0.12); color: #ffc7be; border-color: rgba(255, 56, 30, 0.4); }
+.banner.error + .actions { margin-top: 0.75rem; }
 .setup { max-width: 36rem; margin: 8vh auto; padding: 1rem; }
 
 @media (min-width: 54rem) {

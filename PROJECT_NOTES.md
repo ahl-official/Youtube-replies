@@ -1,6 +1,6 @@
 # YouTube reply desk — handoff
 
-Last updated 2026-12-01. No secrets in this file. Keys live in `.env.txt` (never commit or paste it). Alchemane replies use `+91 9967123333`. American Hairline replies use `+91 92226 66111`. The Alchemane footer is live in n8n and in local `build_workflow.js`, and that file is **not committed**.
+Last updated 2026-12-11. No secrets in this file. Keys live in `.env.txt` (never commit or paste it). Alchemane replies use `+91 9967123333`. American Hairline replies use `+91 92226 66111`.
 
 After every project change, update this file in the same turn. The rule is `.cursor/rules/update-project-notes.mdc`.
 
@@ -8,7 +8,8 @@ After every project change, update this file in the same turn. The rule is `.cur
 
 A desk for two YouTube channels. Staff click **Review comments**. The workflow reads the last 48 hours, drafts a reply from that channel’s knowledge, and saves it. A person clicks **Post** or **Discard**. Nothing is posted automatically.
 
-Live desk: https://youtube-replies-three.vercel.app  
+Live desk: https://youtube-replies.vercel.app  
+The old address https://youtube-replies-three.vercel.app returns `DEPLOYMENT_NOT_FOUND`.  
 GitHub: https://github.com/ahl-official/Youtube-replies (`main`)  
 n8n: https://n8n.hairscalptradingco.com
 
@@ -82,7 +83,9 @@ Old account `ai-americanhairs-projects` / https://youtube-replies.vercel.app was
 
 Local add-video buttons only show on `localhost` or `127.0.0.1`. `Start desk.bat` → http://127.0.0.1:4173.
 
-PWA: `manifest.webmanifest`, `sw.js` cache `ahl-desk-v12`, `app.js?v=11`, `styles.css?v=9`. Privacy and terms: `/privacy` and `/terms`.
+PWA: `manifest.webmanifest`, `sw.js` cache `ahl-desk-v14`, `app.js?v=13`, `styles.css?v=10`. Privacy and terms: `/privacy` and `/terms`.
+
+A failed review stays on screen in a red banner with the n8n node and the reason. It does not turn into “Nothing in this filter.” A later review that finds nothing says “No new comments in the last 48 hours.” The public site picks this up when Vercel finishes deploying.
 
 ## Google OAuth
 
@@ -107,6 +110,14 @@ These were ignored by the 8-character rule, then reviewed after the filter chang
 - American Hairline Needs a person: `40` from @siddharthaguha8583 (`comment_log` 55).
 
 Do not post old bad drafts (ids 1 and 8) unless a person clicks Post. Comment 9 was discarded. Do not re-post it.
+
+## Review model (2026-12-11)
+
+`google/gemini-2.5-flash` is gone from OpenRouter, so the chat model had not generated tokens since 2026-12-01 11:00 IST. The live model is now `google/gemini-3.1-flash-lite` on the same **Youtube-replies** OpenRouter credential. OpenRouter price on 2026-12-11: $0.25 per million input tokens and $1.50 per million output tokens. It supports the knowledge-base tool. `google/gemini-2.5-flash-lite` was tried first and returned an empty response, so it was not kept.
+
+A comment is marked seen only after the model answers. Comments the dead model had marked seen, but never logged, were released (57 ids). On 2026-12-11 the window was opened back to 1 December IST for one catch-up, then put back to 48 hours. That catch-up is finished. American Hairline now has Drafts 41 and Needs a person 27. Alchemane has Drafts 1. Posted counts were left as they were. Nothing was posted. Later reviews use `maxAgeHours` 48 again, in live n8n and in `build_workflow.js`. Comments that already have a YouTube reply are still skipped.
+
+This model change is live in n8n and in `build_workflow.js` / `workflow.json`. The Alchemane footer number is in that same Config expression.
 
 ## How to resume
 
