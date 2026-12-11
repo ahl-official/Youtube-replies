@@ -57,12 +57,12 @@ for (const item of $input.all()) {
   }
   if (olderThanWindow) break;
 }
-// Cap tokens per run. Seen is recorded only after the model answers, in Parse Answer.
-return out.slice(0, $('Config').first().json.maxPerRun);`;
+// Pass every fresh comment on. This Video keeps only videos already in the knowledge base, then caps the batch.
+return out;`;
 
 const parseCode = `// Parse the agent's JSON answer and decide what to do: reply | human | ignore
 const cfg = $('Config').first().json;
-const sources = $('Filter New Comments').all();
+const sources = $('This Video').all();
 const out = $input.all().map((item, i) => {
   const raw = String(item.json.output || '');
   let data;
@@ -106,7 +106,8 @@ Rules:
 - For a joke or reaction about the person in the video, reply in that same light tone, in the commenter's language, about that person. Do not invent a customer story. If the video context does not make the joke clear, set should_reply false and category "other".
 - Praise and thanks aimed at this channel: a short, warm one-line reply is fine (confidence 0.9).
 - Video or topic requests (e.g. "please make a video on X"): set should_reply true, category "video_request", confidence 0.9. Reply with a short thank-you saying we have noted the suggestion, in the commenter's language. Do not promise a date or that the video will be made, and do not answer the topic from memory.
-- Only answer clear questions. If the comment is a single word or too vague to tell what is being asked (for example just "Transplant"), set should_reply false and category "other". Never guess what the viewer meant.
+- If this video asks viewers to comment a word or phrase, and the viewer's comment is that word, a close spelling, or the same word in another language, set should_reply true. Use the knowledge base to explain what that choice means. Do not send it to a person.
+- If the comment is a single word or too vague, and this video did not ask for that word, set should_reply false and category "other". Never guess what the viewer meant.
 - Reply in the SAME language and script as the comment. A Hinglish comment (Hindi written in English letters) gets a Hinglish reply, not English. Keep it friendly, under 60 words, no hashtags, at most one emoji.
 - For praise, vary the wording each time; never reuse the same sentence.
 - When the answer comes from a specific video, mention it naturally (e.g. "we cover this in our video on X").
@@ -422,7 +423,8 @@ return [{ json: { ok: true } }];`,
     alwaysOutputData: true,
   },
   {
-    parameters: { jsCode: `// One item per comment, with the title and opening of the video it was posted on
+    parameters: { jsCode: `// Reply only when this video is already in the knowledge base. Leave the others for a later review.
+const maxPerRun = Number($('Config').first().json.maxPerRun) || 10;
 const comments = $('Filter New Comments').all().map((item) => item.json);
 const chunksByVideo = new Map();
 for (const item of $input.all()) {
@@ -432,14 +434,18 @@ for (const item of $input.all()) {
   if (!chunksByVideo.has(id)) chunksByVideo.set(id, []);
   chunksByVideo.get(id).push({ start: Number(meta.start) || 0, title: meta.title || '', text: String(item.json.content) });
 }
-return comments.map((comment) => {
+const ready = [];
+for (const comment of comments) {
   const bits = (chunksByVideo.get(comment.videoId) || []).sort((a, b) => a.start - b.start).slice(0, 4);
-  return { json: {
+  if (!bits.length) continue;
+  ready.push({ json: {
     ...comment,
     videoTitle: bits.find((bit) => bit.title)?.title || '',
     videoContext: bits.map((bit) => bit.text).join(' ').slice(0, 900),
-  }};
-});` },
+  }});
+  if (ready.length >= maxPerRun) break;
+}
+return ready;` },
     id: 'n4c', name: 'This Video', type: 'n8n-nodes-base.code', typeVersion: 2, position: [1100, 300],
   },
   {

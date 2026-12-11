@@ -115,9 +115,9 @@ Do not post old bad drafts (ids 1 and 8) unless a person clicks Post. Comment 9 
 
 `google/gemini-2.5-flash` is gone from OpenRouter, so the chat model had not generated tokens since 2026-12-01 11:00 IST. The live model is now `google/gemini-3.1-flash-lite` on the same **Youtube-replies** OpenRouter credential. OpenRouter price on 2026-12-11: $0.25 per million input tokens and $1.50 per million output tokens. It supports the knowledge-base tool. `google/gemini-2.5-flash-lite` was tried first and returned an empty response, so it was not kept.
 
-A comment is marked seen only after the model answers. Comments the dead model had marked seen, but never logged, were released (57 ids). On 2026-12-11 the window was opened back to 1 December IST for one catch-up, then put back to 48 hours. That catch-up is finished. American Hairline now has Drafts 41 and Needs a person 27. Alchemane has Drafts 1. Posted counts were left as they were. Nothing was posted. Later reviews use `maxAgeHours` 48 again, in live n8n and in `build_workflow.js`. Comments that already have a YouTube reply are still skipped.
+A comment is marked seen only after the model answers. Comments on a video that is not in the knowledge base yet are left for a later review and are not marked seen. On 2026-12-11 the reel `cT70_wPTBRA` (“Do You Need to Shave for a Hair System?”) was reviewed before its transcript was saved, so those “Shave” and “Clip on” comments sat in Needs a person. They were reviewed again after the transcript was added and are now drafts. The 48-hour window is restored.
 
-This model change is live in n8n and in `build_workflow.js` / `workflow.json`. The Alchemane footer number is in that same Config expression.
+This model change is live in n8n and in `build_workflow.js` / `workflow.json`. The Alchemane footer number is in that same Config expression. The knowledge-base gate (skip a comment until its video transcript is saved) is live in n8n and in the workflow files.
 
 ## How to resume
 

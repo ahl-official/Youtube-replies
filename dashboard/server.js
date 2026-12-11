@@ -584,7 +584,7 @@ function executionProblem(execution) {
   };
 }
 function reviewedItems(execution) {
-  const runs = (((execution.data || {}).resultData || {}).runData || {})['Filter New Comments'] || [];
+  const runs = (((execution.data || {}).resultData || {}).runData || {})['This Video'] || [];
   const last = runs[runs.length - 1];
   const items = last && last.data && last.data.main && last.data.main[0];
   return Array.isArray(items) ? items.map((item) => item.json || {}) : [];
