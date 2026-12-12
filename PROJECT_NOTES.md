@@ -1,6 +1,6 @@
 # YouTube reply desk — handoff
 
-Last updated 2026-12-11. No secrets in this file. Keys live in `.env.txt` (never commit or paste it). Alchemane replies use `+91 9967123333`. American Hairline replies use `+91 92226 66111`.
+Last updated 2026-12-12. No secrets in this file. Keys live in `.env.txt` (never commit or paste it). Alchemane replies use `+91 9967123333`. American Hairline replies use `+91 92226 66111`.
 
 After every project change, update this file in the same turn. The rule is `.cursor/rules/update-project-notes.mdc`.
 
@@ -19,6 +19,8 @@ n8n: https://n8n.hairscalptradingco.com
 | Alchemane Hair Extensions | `alchemane` | `UC-4qTtMQtEYL7xwjpgxfwBg` | `@AlchemaneHairExtensions` |
 
 The header switch stores `desk-channel` in localStorage. American Hairline is black/red (`#ff381e`). Alchemane is dark teal (`#43b2a4`). Comments, knowledge, post, and discard stay on the channel that owns the video.
+
+The desk link asks for one shared sign-in before comments, knowledge, or the API. Opening the link shows the sign-in page. The username is `american`. The password is `DESK_PASSWORD` in `.env.txt` and must match the Vercel project env (Production, Preview, and Development). Do not copy the password into this file. The session cookie is `desk_session`, httpOnly, 30 days. Privacy and terms stay public so Google’s OAuth branding page can reach them. The login code is committed. The live site rejects every sign-in until Vercel has `DESK_USER` and `DESK_PASSWORD` and this commit is deployed.
 
 ## Rules that must stay
 

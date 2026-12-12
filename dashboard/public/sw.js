@@ -1,8 +1,8 @@
-const CACHE = 'ahl-desk-v14';
+const CACHE = 'ahl-desk-v15';
 const SHELL = [
-  '/',
+  '/login',
   '/styles.css?v=10',
-  '/app.js?v=13',
+  '/app.js?v=14',
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
@@ -27,7 +27,7 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => caches.match('/')));
+    event.respondWith(fetch(request).catch(() => caches.match('/login')));
     return;
   }
 

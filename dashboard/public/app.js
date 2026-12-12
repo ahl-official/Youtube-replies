@@ -47,6 +47,10 @@ async function api(pathname, options = {}) {
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
   const data = await response.json().catch(() => ({}));
+  if (response.status === 401) {
+    window.location.assign('/login');
+    throw new Error('Sign in required');
+  }
   if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
   return data;
 }
@@ -54,6 +58,11 @@ async function api(pathname, options = {}) {
 function withChannel(pathname) {
   const join = pathname.includes('?') ? '&' : '?';
   return `${pathname}${join}channel=${encodeURIComponent(state.channel)}`;
+}
+
+async function signOut() {
+  await fetch('/api/logout', { method: 'POST' }).catch(() => {});
+  window.location.assign('/login');
 }
 
 function selectChannel(key) {
@@ -89,6 +98,7 @@ function ensureShell() {
       h('nav', { class: 'nav', 'aria-label': 'Desk' }, [
         h('button', { id: 'nav-review', type: 'button', onclick: () => go('review') }, ['Review', h('small', {}, ['Comments waiting on a person'])]),
         h('button', { id: 'nav-knowledge', type: 'button', onclick: () => go('knowledge') }, ['Knowledge', h('small', {}, ['Videos and documents'])]),
+        h('button', { type: 'button', onclick: signOut }, ['Sign out']),
       ]),
     ]),
     h('main', { id: 'main', class: 'main' }, []),

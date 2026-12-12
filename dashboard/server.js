@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const channel = require('./channel');
 const channels = require('./channels');
+const auth = require('./auth');
 
 const ROOT = path.join(__dirname, '..');
 const PUBLIC = path.join(__dirname, 'public');
@@ -307,9 +308,13 @@ function readBody(req) {
   });
 }
 
-function send(res, status, body) {
+function send(res, status, body, extra) {
   const json = JSON.stringify(body);
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...(extra || {}),
+  });
   res.end(json);
 }
 
@@ -618,7 +623,34 @@ async function commentSummary(channel) {
   return commentSummaryFrom(rows);
 }
 
+function openFile(rel) {
+  return rel === 'login.html'
+    || rel === 'privacy.html'
+    || rel === 'terms.html'
+    || rel === 'styles.css'
+    || rel === 'manifest.webmanifest'
+    || rel.startsWith('icons/');
+}
+
 async function handleApi(req, res, url) {
+  const env = loadEnv();
+  const secure = auth.secureRequest(req);
+
+  if (req.method === 'POST' && url.pathname === '/api/login') {
+    if (!auth.configured(env)) return send(res, 503, { error: 'Desk login is not configured' });
+    const body = await readBody(req);
+    if (!auth.check(env, body.username, body.password)) {
+      return send(res, 401, { error: 'That username or password is wrong' });
+    }
+    return send(res, 200, { ok: true }, { 'Set-Cookie': auth.cookieHeader(auth.token(env), secure) });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/logout') {
+    return send(res, 200, { ok: true }, { 'Set-Cookie': auth.cookieHeader('', secure) });
+  }
+
+  if (!auth.sessionOk(req.headers.cookie, env)) return send(res, 401, { error: 'Sign in required' });
+
   if (req.method === 'GET' && url.pathname === '/api/status') {
     return send(res, 200, await status());
   }
@@ -854,7 +886,18 @@ async function handleRequest(req, res) {
     const url = requestUrl(req);
     if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
     let rel = decodeURIComponent(url.pathname === '/' ? 'index.html' : url.pathname).replace(/^[/\\]+/, '');
-    if (rel === 'privacy' || rel === 'terms') rel += '.html';
+    if (rel === 'privacy' || rel === 'terms' || rel === 'login') rel += '.html';
+    const env = loadEnv();
+    const signedIn = auth.sessionOk(req.headers.cookie, env);
+    if (rel === 'login.html' && signedIn) {
+      res.writeHead(302, { Location: '/' });
+      return res.end();
+    }
+    if (!signedIn && rel === 'index.html') rel = 'login.html';
+    if (!openFile(rel) && !signedIn) {
+      res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end('Sign in required');
+    }
     const root = path.resolve(PUBLIC);
     const filePath = path.resolve(PUBLIC, rel);
     if (filePath !== root && !filePath.startsWith(root + path.sep)) return send(res, 403, { error: 'Forbidden' });
