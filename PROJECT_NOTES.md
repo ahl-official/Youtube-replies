@@ -1,6 +1,6 @@
 # YouTube reply desk — handoff
 
-Last updated 2026-12-12. No secrets in this file. Keys live in `.env.txt` (never commit or paste it). Alchemane replies use `+91 9967123333`. American Hairline replies use `+91 92226 66111`.
+Last updated 2026-12-25. No secrets in this file. Keys live in `.env.txt` (never commit or paste it). Alchemane replies use `+91 9967123333`. American Hairline replies use `+91 92226 66111`. The desk password in `.env.txt` was replaced on 2026-12-12. Vercel `DESK_PASSWORD` must be set to that same value or the public sign-in will reject it.
 
 After every project change, update this file in the same turn. The rule is `.cursor/rules/update-project-notes.mdc`.
 
@@ -85,7 +85,7 @@ Old account `ai-americanhairs-projects` / https://youtube-replies.vercel.app was
 
 Local add-video buttons only show on `localhost` or `127.0.0.1`. `Start desk.bat` → http://127.0.0.1:4173.
 
-PWA: `manifest.webmanifest`, `sw.js` cache `ahl-desk-v14`, `app.js?v=13`, `styles.css?v=10`. Privacy and terms: `/privacy` and `/terms`.
+PWA: `manifest.webmanifest`, `sw.js` cache `ahl-desk-v16`, `app.js?v=15`, `styles.css?v=10`. Privacy and terms: `/privacy` and `/terms`.
 
 A failed review stays on screen in a red banner with the n8n node and the reason. It does not turn into “Nothing in this filter.” A later review that finds nothing says “No new comments in the last 48 hours.” The public site picks this up when Vercel finishes deploying.
 
@@ -120,6 +120,12 @@ Do not post old bad drafts (ids 1 and 8) unless a person clicks Post. Comment 9 
 A comment is marked seen only after the model answers. Comments on a video that is not in the knowledge base yet are left for a later review and are not marked seen. On 2026-12-11 the reel `cT70_wPTBRA` (“Do You Need to Shave for a Hair System?”) was reviewed before its transcript was saved, so those “Shave” and “Clip on” comments sat in Needs a person. They were reviewed again after the transcript was added. The first drafts answered those English keywords in Hindi because the transcript is Hindi. The workflow now sets the reply language from the comment itself, and the unposted English drafts were rewritten in English on 2026-12-11. Already posted replies were left as they are. Nothing was posted. The 48-hour window is restored.
 
 This model change and the English-reply rule are live in n8n and in `build_workflow.js` / `workflow.json`. The Alchemane footer number is in that same Config expression. The knowledge-base gate (skip a comment until its video transcript is saved) is live in n8n and in the workflow files.
+
+## Channel mix-up (2026-12-25)
+
+On 2026-12-25 an American Hairline review saved comments from `Y0K4MXJQiig` and `S6MCuJWzt7U`. The desk then stamped those videos and four comments as Alchemane. The review status check used whichever channel was selected when the check ran, and it accepted the newest execution after the click without confirming that execution belonged to that channel. Post and Discard trust the saved video owner, so Discard on `Ttty` was sent as Alchemane and YouTube refused it. Three replies were already published as Alchemane on those American Hairline videos: `Details` by @AmitPardeshi-jh5lt, and `It's hair patch` and `Checklist` on `S6MCuJWzt7U`. Those YouTube replies were left in place.
+
+The saved owners for both videos are American Hairline again, and the four comments are tagged `ahl`. A review now stays on the channel that started it. The status check accepts only an execution for that same channel. A saved video owner is not overwritten by the other channel. If the knowledge base names the video’s channel, Post, Discard, and the comment list use that channel. This desk fix is committed. The public site still has the old status check until Vercel finishes deploying it.
 
 ## How to resume
 

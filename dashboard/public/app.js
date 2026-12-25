@@ -65,8 +65,10 @@ async function signOut() {
   window.location.assign('/login');
 }
 
+let reviewing = false;
+
 function selectChannel(key) {
-  if (!CHANNELS[key] || key === state.channel) return;
+  if (reviewing || !CHANNELS[key] || key === state.channel) return;
   state.channel = key;
   state.key = '';
   state.notice = '';
@@ -253,6 +255,8 @@ function reviewFailureText(status) {
 
 async function reviewNow(event) {
   const button = event.currentTarget;
+  const channel = state.channel;
+  reviewing = true;
   button.disabled = true;
   button.textContent = 'Reviewing…';
   state.reviewNotice = '';
@@ -262,12 +266,12 @@ async function reviewNow(event) {
     let reviewed = 0;
     let summaryNow = {};
     for (let batch = 0; batch < 6; batch += 1) {
-      const start = await api('/api/reply/run', { method: 'POST', body: { channel: state.channel } });
+      const start = await api('/api/reply/run', { method: 'POST', body: { channel } });
       let status = null;
       const deadline = Date.now() + 8 * 60 * 1000;
       while (Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 4000));
-        status = await api(withChannel(`/api/reply/status?since=${encodeURIComponent(start.startedAt)}`));
+        status = await api(`/api/reply/status?since=${encodeURIComponent(start.startedAt)}&channel=${encodeURIComponent(channel)}`);
         if (status.done) break;
       }
       if (!status || !status.done) throw new Error('The review is still running. Refresh Drafts in a minute.');
@@ -287,6 +291,8 @@ async function reviewNow(event) {
     state.reviewNoticeKind = 'error';
     await render().catch(() => {});
     setStatus(err.message, 'error');
+  } finally {
+    reviewing = false;
   }
 }
 

@@ -435,7 +435,9 @@ async function rememberVideos(videoIds, channelId) {
   await loadDeskState();
   let changed = false;
   for (const id of ids) {
-    if (videoChannels.get(id) !== channelId) {
+    const current = videoChannels.get(id);
+    if (current && current !== channelId) continue;
+    if (current !== channelId) {
       videoChannels.set(id, channelId);
       changed = true;
     }
@@ -457,16 +459,19 @@ async function rememberComments(commentIds, channelKey) {
   if (changed) await saveCommentChannels().catch(() => {});
 }
 
+async function rememberOwner(videoId, channelId) {
+  if (!videoId || !channelId || videoChannels.get(videoId) === channelId) return channelId;
+  videoChannels.set(videoId, channelId);
+  await saveVideoChannels().catch(() => {});
+  return channelId;
+}
+
 async function channelIdForVideo(videoId) {
   if (!videoId) return '';
   await loadDeskState();
-  if (videoChannels.has(videoId)) return videoChannels.get(videoId);
   const fromDocs = await channelFromDocuments(videoId).catch(() => '');
-  if (fromDocs) {
-    videoChannels.set(videoId, fromDocs);
-    await saveVideoChannels().catch(() => {});
-    return fromDocs;
-  }
+  if (fromDocs) return rememberOwner(videoId, fromDocs);
+  if (videoChannels.has(videoId)) return videoChannels.get(videoId);
   const response = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -479,9 +484,34 @@ async function channelIdForVideo(videoId) {
   const data = await response.json().catch(() => ({}));
   const channelId = data && data.videoDetails && data.videoDetails.channelId;
   if (!channelId) return '';
-  videoChannels.set(videoId, channelId);
-  await saveVideoChannels().catch(() => {});
-  return channelId;
+  return rememberOwner(videoId, channelId);
+}
+
+async function correctOwnersFromDocuments(videoIds) {
+  const wanted = new Set((videoIds || []).filter(Boolean));
+  if (!wanted.size) return;
+  await loadDeskState();
+  const owners = new Map();
+  for (let from = 0; from < 20000; from += 1000) {
+    const page = await sb('/documents?select=metadata&order=id.asc', {
+      headers: { Range: `${from}-${from + 999}` },
+    });
+    for (const row of page || []) {
+      const meta = row.metadata || {};
+      if (!wanted.has(meta.videoId) || owners.has(meta.videoId)) continue;
+      if (meta.channel === 'alchemane') owners.set(meta.videoId, channels.byKey('alchemane').channelId);
+      else if (meta.channel === 'ahl') owners.set(meta.videoId, channels.byKey('ahl').channelId);
+    }
+    if (!page || page.length < 1000) break;
+  }
+  let videosChanged = false;
+  for (const [videoId, channelId] of owners) {
+    if (videoChannels.get(videoId) !== channelId) {
+      videoChannels.set(videoId, channelId);
+      videosChanged = true;
+    }
+  }
+  if (videosChanged) await saveVideoChannels().catch(() => {});
 }
 
 async function resolveVideos(ids) {
@@ -508,29 +538,28 @@ async function commentPage() {
   }
   await loadDeskState();
   await resolveVideos(rows.map((row) => row.video_id));
-  const missing = rows.filter((row) => row.comment_id && !commentChannels.has(row.comment_id));
-  if (missing.length) {
-    let changed = false;
-    for (const row of missing) {
-      const owner = channels.byId(videoChannels.get(row.video_id));
-      if (!owner) continue;
-      commentChannels.set(row.comment_id, owner.key);
-      changed = true;
-    }
-    if (changed) await saveCommentChannels().catch(() => {});
+  await correctOwnersFromDocuments(rows.map((row) => row.video_id));
+  let changed = false;
+  for (const row of rows) {
+    if (!row.comment_id) continue;
+    const owner = channels.byId(videoChannels.get(row.video_id));
+    if (!owner || commentChannels.get(row.comment_id) === owner.key) continue;
+    commentChannels.set(row.comment_id, owner.key);
+    changed = true;
   }
+  if (changed) await saveCommentChannels().catch(() => {});
   return rows;
 }
 
 function rowChannelKey(row) {
+  const meta = row.metadata || {};
+  const videoId = row.video_id || meta.videoId || '';
+  const owner = videoId ? channels.byId(videoChannels.get(videoId)) : null;
+  if (owner) return owner.key;
   const saved = commentChannels.get(row.comment_id);
   if (saved === 'ahl' || saved === 'alchemane') return saved;
-  const meta = row.metadata || {};
   if (meta.channel === 'ahl' || meta.channel === 'alchemane') return meta.channel;
-  const videoId = row.video_id || meta.videoId || '';
-  if (!videoId) return '';
-  const owner = channels.byId(videoChannels.get(videoId));
-  return owner ? owner.key : '';
+  return '';
 }
 
 function rowMatchesChannel(row, channel) {
@@ -595,16 +624,38 @@ function reviewedItems(execution) {
   return Array.isArray(items) ? items.map((item) => item.json || {}) : [];
 }
 
+function executionChannelId(execution) {
+  const run = (((execution.data || {}).resultData || {}).runData) || {};
+  const configRuns = run.Config || [];
+  const config = configRuns[configRuns.length - 1];
+  const configItem = config && config.data && config.data.main && config.data.main[0] && config.data.main[0][0];
+  if (configItem && configItem.json && configItem.json.channelId) return String(configItem.json.channelId);
+  const hookRuns = run['Review Comments'] || [];
+  const hook = hookRuns[0];
+  const hookItem = hook && hook.data && hook.data.main && hook.data.main[0] && hook.data.main[0][0];
+  const body = hookItem && hookItem.json && hookItem.json.body;
+  return body && body.channelId ? String(body.channelId) : '';
+}
+
 async function replyRunStatus(startedAt, channel) {
   if (!startedAt) {
     const err = new Error('Missing start time');
     err.status = 400;
     throw err;
   }
-  const list = await n8n(`/api/v1/executions?workflowId=${REPLY_WORKFLOW_ID}&limit=8`);
-  const row = (list.data || []).find((item) => item.startedAt && item.startedAt >= startedAt);
-  if (!row || ['running', 'waiting', 'new'].includes(row.status)) return { done: false };
-  const full = await n8n(`/api/v1/executions/${row.id}?includeData=true`);
+  const list = await n8n(`/api/v1/executions?workflowId=${REPLY_WORKFLOW_ID}&limit=20`);
+  const candidates = (list.data || []).filter((item) => item.startedAt && item.startedAt >= startedAt);
+  let full = null;
+  let row = null;
+  for (const item of candidates) {
+    const execution = await n8n(`/api/v1/executions/${item.id}?includeData=true`);
+    const channelId = executionChannelId(execution);
+    if (!channelId || (channel && channelId !== channel.channelId)) continue;
+    row = item;
+    full = execution;
+    break;
+  }
+  if (!row || !full || ['running', 'waiting', 'new'].includes(row.status)) return { done: false };
   const items = reviewedItems(full);
   await rememberVideos(items.map((item) => item.videoId), channel && channel.channelId);
   await rememberComments(items.map((item) => item.commentId), channel && channel.key);
